@@ -1,0 +1,2 @@
+mode,seconds,startup_ms,CPU_avg_pct,CPU_peak_pct,WS_MiB,PrivateWS_MiB,Commit_MiB,GPU_avg_pct,VRAM_MiB,Threads,Handles,GDI,readBytes,writeBytes,HostCPU_avg_pct,HostCPU_peak_pct,exit
+G,121.047,125,0.00860547,0.130208,44.5771,22.7738,24.4935,0,0,4,213,14,0,0,19.4558,55.6683,0

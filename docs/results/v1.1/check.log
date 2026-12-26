@@ -1,0 +1,103 @@
+PASS rolling statistics
+PASS session bounded histogram
+PASS FPS-only history bounded at one second
+PASS round trip UTF8
+PASS corrupt recovery
+PASS backup original
+2 · ROG STRIX OLED XG27ACDMSR   2560 × 1440   100%   主屏 (0,0)
+1 · Generic PnP Monitor   2560 × 1600   125% (2560,-79)
+NVIDIA GeForce RTX 5070 Ti Laptop GPU
+Intel(R) Graphics
+Auto candidate 
+PASS overlay styles, visible
+anchors 0-9 DPI 96 failures so far 0
+anchors 0-9 DPI 120 failures so far 0
+PASS missing monitor hides
+PASS fallback preserves physical id
+PASS transparent background and opaque text
+individual toggles 64 cumulative failures 0
+PASS history and threshold enabled
+PASS disabled history freed, no color checks, NVML calls, CPU extension or game scanning
+PASS pause timer stopped
+11 CPU = 13.158 % 
+12 逻辑处理器 = 24 items 84.8
+13 物理核心 = 24 items 84.8
+14 CPU 频率 = 2100.000 MHz 
+15 各核频率 = 24 items 2700.0
+16 CPU 温度 = N/A  系统无可靠读数，可选用已运行的 LibreHardwareMonitor，见常规页
+17 各核温度 = N/A  系统无可靠读数，可选用已运行的 LibreHardwareMonitor，见常规页
+18 CPU 封装温度 = N/A  系统无可靠读数，可选用已运行的 LibreHardwareMonitor，见常规页
+19 CPU 功耗 = N/A  系统无可靠读数，可选用已运行的 LibreHardwareMonitor，见常规页
+20 CPU 封装功耗 = N/A  系统无可靠读数，可选用已运行的 LibreHardwareMonitor，见常规页
+21 CPU 风扇 = N/A  系统无可靠读数，可选用已运行的 LibreHardwareMonitor，见常规页
+22 CPU 型号 = Intel(R) Core(TM) Ultra 9 290HX Plus  
+23 GPU = 4.000 % 
+24 GPU 温度 = 53.000 °C 
+25 GPU 热点 = N/A  当前 NVML 接口未提供可靠热点读数
+26 显存温度 = N/A  驱动或硬件未提供该项，NVML -1
+27 GPU 功耗 = 33.707 W 
+28 功耗上限 = N/A  驱动或硬件未提供该项，NVML 3
+29 核心频率 = 1125.000 MHz 
+30 显存频率 = 11001.000 MHz 
+31 GPU 风扇 = N/A  驱动或硬件未提供该项，NVML 2
+32 风扇比例 = N/A  驱动或硬件未提供该项，NVML 3
+33 GPU 型号 = NVIDIA GeForce RTX 5070 Ti Laptop GPU  
+34 视频编码 = 0.000 % 
+35 视频解码 = 0.000 % 
+36 已用 RAM = 15.834 GiB 
+37 总 RAM = 31.376 GiB 
+38 可用 RAM = 15.542 GiB 
+39 RAM 占用率 = 50.466 % 
+40 RAM = 15.834 / 31.4 GiB 
+41 已提交 = 26.680 GiB 
+42 已用 VRAM = 3.378 GiB 
+43 总 VRAM = 11.940 GiB 
+44 可用 VRAM = 8.563 GiB 
+45 显存占用率 = 28.288 % 
+46 VRAM = 3.378 / 11.9 GiB 
+47 共享显存 = 0.163 GiB 
+48 磁盘读取 = 0.124 MiB/s 
+49 磁盘写入 = 0.062 MiB/s 
+50 磁盘活动 = 0.634 % 
+51 磁盘温度 = 28.000 °C 
+52 磁盘剩余 = 152.745 GiB 
+53 上传 = 8.504 KiB/s 
+54 下载 = 7.516 KiB/s 
+55 网络适配器 = Ethernet  
+56 电池 = 81.000 % 
+57 充放电 = 0.000 W 
+58 供电状态 = 交流供电  
+59 外接电源 = 已接入  
+60 剩余续航 = N/A  等待采样，或系统未提供数据
+61 自身 CPU = 0.130 % 
+62 自身内存 = 53.055 MiB 
+63 运行时间 = 6.172 s 
+GPU Windows 9.315 % 
+PASS GPU-only uses Windows, no NVML
+Intel GPU 0.000 % 
+optional CPU provider N/A  系统无可靠读数，可选用已运行的 LibreHardwareMonitor，见常规页
+PASS NVML shared retained
+PASS NVML unloaded
+FPS = 45.626 FPS 
+平均 FPS = 46.249 FPS 
+最高 FPS = 65.174 FPS 
+最低 FPS = 32.193 FPS 
+1% Low = 32.195 FPS 
+0.1% Low = N/A  等待足够样本，或样本超出统计范围
+帧时间 = 30.931 ms 
+平均帧时间 = 21.622 ms 
+帧时间波动 = 6.707 ms 
+游戏进程 = tests.exe  
+进程 PID = [redacted]  
+PASS real D3D11 DXGI child, FPS and Low
+child presents 263
+PASS target exit releases ETW and consumer
+settings cycle handles 334 -> 334 GDI 28 -> 28
+PASS settings lifetime
+PASS hotkey registration
+PASS hotkey conflict
+PASS core histories
+PASS core histories freed
+counts nv=222 cpuSensor=0 game=19 ticks=117 warn=1 draws=65 etw=1
+PASS shutdown
+failures 0

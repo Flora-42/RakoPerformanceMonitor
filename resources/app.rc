@@ -1,0 +1,24 @@
+#include <windows.h>
+101 ICON "resources\\monitor.ico"
+1 VERSIONINFO
+ FILEVERSION 1,1,0,0
+ PRODUCTVERSION 1,1,0,0
+ FILETYPE VFT_APP
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "080404B0"
+  BEGIN
+   VALUE "CompanyName", "Rako"
+   VALUE "FileDescription", "Rako's Performance Monitor"
+   VALUE "FileVersion", "1.1.0"
+   VALUE "OriginalFilename", "RakoPerformanceMonitor.exe"
+   VALUE "ProductName", "Rako's Performance Monitor"
+   VALUE "ProductVersion", "1.1.0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0804,1200
+ END
+END

@@ -1,0 +1,19 @@
+PASS visible without opening settings
+PASS read persisted configuration
+PASS automatic second monitor
+PASS duplicate exits
+PASS second launch opens settings
+PASS tray double click callback
+PASS toggle topmost and passthrough off
+PASS hide overlay
+PASS show overlay
+PASS exit and release instance
+PASS visible without opening settings
+PASS read persisted configuration
+PASS restored after restart
+PASS simulated resume message
+PASS exit and release instance
+PASS visible without opening settings
+PASS read persisted configuration
+PASS backup and recover damaged config on restart
+PASS exit and release instance

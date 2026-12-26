@@ -1,0 +1,23 @@
+PASS legacy profile defaults to Chinese
+PASS default language
+PASS no sampler restart or history loss
+PASS English selected from settings
+PASS preset names translated and user labels preserved
+PASS cached sensor availability text translated
+PASS all 64 English metric names
+PASS overlay refreshed immediately
+PASS English page General
+PASS English page Metrics
+PASS English page Appearance
+PASS English page Colors & effects
+PASS English page Display setup
+PASS English page Refresh rate
+PASS English page Game detection
+PASS English page Alerts & graphs
+PASS English page Hotkeys
+PASS English page Profiles & power
+PASS English page About
+PASS language persisted
+PASS language is global across profiles
+PASS switch back to Chinese
+failures 0

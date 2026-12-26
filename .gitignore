@@ -1,0 +1,13 @@
+/build/
+/release/
+*.rako
+*.rako.bad-*
+*.zip
+/SHA256SUMS.txt
+*.exe
+*.pdb
+*.obj
+*.rako.tmp
+.vs/
+.env
+.env.*
