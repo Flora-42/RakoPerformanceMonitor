@@ -1,4 +1,5 @@
 #pragma once
+#include "topmost.h"
 constexpr UINT trayMsg=WM_APP+30,showMsg=WM_APP+31;
 UINT explorerMsg;
 bool tempMove=false,suspended=false,pending=false,closing=false,saveOK=true;
@@ -35,22 +36,28 @@ void hotkeys(bool notify){
  }
  if(notify&&!hotError.empty())tray(NIM_MODIFY,hotError);
 }
+void syncTopmost(){
+ topGuard.watch(!closing&&!suspended&&cfg().ip(L"top",1)&&IsWindowVisible(overlay));
+}
 void pump(){
  KillTimer(owner,1);
  if(engine.tick(now())){if(visible)render();if(settings)ui.statusText();}
+ // Catch missed events on a sampling wake, never create a periodic polling timer.
+ if(topGuard.enabled&&!topGuard.pending&&now()-topGuard.lastCheck>=5000)topGuard.check();
  int wait=engine.wait(now());if(wait&&!suspended)SetTimer(owner,1,wait,0);
 }
 void apply(bool save){
  if(!overlay||closing)return;
- auto& c=cfg();keep=c.ip(L"keep");
+ auto& c=cfg();c.normalizePointer();keep=c.ip(L"keep");
  if(save)scheduleSave();
- bool pass=c.ip(L"pass",1)&&!tempMove,tool=c.ip(L"tool",1),alt=c.ip(L"alt",1);
+ bool pass=c.pass()&&!tempMove,tool=c.ip(L"tool",1),alt=c.ip(L"alt",1);
  LONG_PTR flags=WS_EX_LAYERED|WS_EX_NOACTIVATE|(pass?WS_EX_TRANSPARENT:0)|(alt?WS_EX_TOOLWINDOW:0)|(!tool?WS_EX_APPWINDOW:0);
  LONG_PTR old=GetWindowLongPtrW(overlay,GWL_EXSTYLE);bool top=c.ip(L"top",1);
+ if(!top)topGuard.watch(false);
  if((old&~WS_EX_TOPMOST)!=flags)SetWindowLongPtrW(overlay,GWL_EXSTYLE,flags|(old&WS_EX_TOPMOST));
- if(!!(old&WS_EX_TOPMOST)!=top)SetWindowPos(overlay,top?HWND_TOPMOST:HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
+ if(!!(old&WS_EX_TOPMOST)!=top)SetWindowPos(overlay,top?HWND_TOPMOST:HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
  engine.configure(!paused&&!suspended&&(visible||keep));
- canvas.force=true;pump();if(canvas.force)render();
+ canvas.force=true;pump();if(canvas.force)render();topGuard.request();
  if(settings)ui.statusText();
 }
 void activate(int i){
@@ -71,7 +78,7 @@ void action(int i){
  switch(i){
  case 0:visible=!visible;c.set(L"visible",visible);break;
  case 1:paused=!paused;c.set(L"paused",paused);tray(NIM_MODIFY);break;
- case 2:c.set(L"pass",!c.ip(L"pass",1));break;
+ case 2:if(c.drag())return;c.set(L"pass",!c.pass());break;
  case 3:c.set(L"top",!c.ip(L"top",1));break;
  case 4:c.set(L"locked",!c.ip(L"locked",1));break;
  case 5:openSettings();return;
@@ -96,7 +103,9 @@ void menu(){
  auto sep=[&]{AppendMenuW(root,MF_SEPARATOR,0,0);};
  add(6,tr(L"打开设置…",L"Open settings…"));SetMenuDefaultItem(root,6,FALSE);sep();add(1,visible?tr(L"隐藏浮窗",L"Hide overlay"):tr(L"显示浮窗",L"Show overlay"));
  add(20,tr(L"隐藏并暂停采集",L"Hide and pause"));add(21,tr(L"隐藏但继续监控",L"Hide and keep monitoring"));add(2,paused?tr(L"恢复监控",L"Resume monitoring"):tr(L"暂停监控",L"Pause monitoring"));sep();
- add(4,tr(L"始终置顶",L"Always on top"),c.ip(L"top",1));add(3,tr(L"鼠标穿透",L"Click-through"),c.ip(L"pass",1));add(5,tr(L"锁定位置",L"Lock position"),c.ip(L"locked",1));add(22,tr(L"临时移动浮窗",L"Move overlay temporarily"));
+ add(4,tr(L"始终置顶",L"Always on top"),c.ip(L"top",1));add(3,tr(L"鼠标穿透",L"Click-through"),c.pass());
+ if(c.drag())EnableMenuItem(root,3,MF_BYCOMMAND|MF_GRAYED);
+ add(5,tr(L"锁定位置",L"Lock position"),c.ip(L"locked",1));add(22,tr(L"临时移动浮窗",L"Move overlay temporarily"));
  AppendMenuW(mon,MF_STRING|(c.str(L"screen").empty()?MF_CHECKED:0),99,tr(L"跟随主显示器",L"Follow primary display"));
  for(int i=0;i<(int)screens.size();i++)AppendMenuW(mon,MF_STRING|(screens[i].id==c.str(L"screen")?MF_CHECKED:0),100+i,screens[i].title().c_str());
  for(int i=0;i<(int)db.list.size();i++)AppendMenuW(profiles,MF_STRING|(db.active==i?MF_CHECKED:0),200+i,db.list[i].displayName().c_str());
@@ -117,9 +126,12 @@ void menu(){
 }
 LRESULT CALLBACK overlayProc(HWND h,UINT u,WPARAM w,LPARAM l){
  switch(u){
+  case WM_WINDOWPOSCHANGED:
+   if(!(reinterpret_cast<WINDOWPOS*>(l)->flags&SWP_NOZORDER))topGuard.request();
+   break;
   case WM_MOUSEACTIVATE:return MA_NOACTIVATE;
-  case WM_NCHITTEST:return cfg().ip(L"pass",1)&&!tempMove?HTTRANSPARENT:HTCLIENT;
-  case WM_LBUTTONDOWN:if(tempMove||(!cfg().ip(L"locked",1)&&cfg().ip(L"drag",1))){
+  case WM_NCHITTEST:return cfg().pass()&&!tempMove?HTTRANSPARENT:HTCLIENT;
+  case WM_LBUTTONDOWN:if(tempMove||(!cfg().ip(L"locked",1)&&cfg().drag())){
    editing=true;SetCapture(h);SetPropW(h,L"offset",(HANDLE)(INT_PTR)l);}return 0;
   case WM_MOUSEMOVE:if(editing&&GetCapture()==h){auto a=(LPARAM)GetPropW(h,L"offset");POINT p;GetCursorPos(&p);
    SetWindowPos(h,0,p.x-GET_X_LPARAM(a),p.y-GET_Y_LPARAM(a),0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);}return 0;
@@ -135,24 +147,29 @@ LRESULT CALLBACK overlayProc(HWND h,UINT u,WPARAM w,LPARAM l){
  return DefWindowProcW(h,u,w,l);
 }
 void shutdown(){
- if(closing)return;closing=true;flushSettings();engine.configure(false);
+ if(closing)return;closing=true;topGuard.watch(false);flushSettings();engine.configure(false);
  for(int i=0;i<8;i++)UnregisterHotKey(owner,40+i);
  tray(NIM_DELETE);if(settings)DestroyWindow(settings);if(overlay)DestroyWindow(overlay);overlay=nullptr;canvas.free();
 }
 LRESULT CALLBACK mainProc(HWND h,UINT u,WPARAM w,LPARAM l){
- if(explorerMsg&&u==explorerMsg){tray(NIM_ADD);return 0;}
+ if(explorerMsg&&u==explorerMsg){tray(NIM_ADD);topGuard.request();return 0;}
  switch(u){
  case WM_TIMER:
   if(w==1)pump();
+  else if(w==topGuard.timer)topGuard.check();
   else if(w==2)flushSettings();
   else if(w==3){KillTimer(h,3);displays();engine.gpu.close();for(int i=GPU;i<=SHARED;i++)if(i<=DEC||i>=VRUSED)engine.invalidate(i);apply(false);rebuild();}
   else if(w==4&&!editing){KillTimer(h,4);tempMove=false;apply(false);}
   else if(w==6){KillTimer(h,6);tray(NIM_ADD);}
   return 0;
- case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:SetTimer(h,3,700,0);return 0;
+ case WM_TIMECHANGE:
+  if(engine.m[WALLCLOCK].on){engine.m[WALLCLOCK].due=0;pump();}return 0;
+ case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:
+  if(engine.m[WALLCLOCK].on)engine.m[WALLCLOCK].due=0;
+  SetTimer(h,3,700,0);return 0;
  case WM_POWERBROADCAST:
-  if(w==PBT_APMSUSPEND){suspended=true;engine.configure(false);KillTimer(h,1);}
-  if(w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND){suspended=false;SetTimer(h,3,900,0);}
+  if(w==PBT_APMSUSPEND){suspended=true;topGuard.watch(false);engine.configure(false);KillTimer(h,1);}
+  if(w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND){suspended=false;engine.m[WALLCLOCK].due=0;SetTimer(h,3,900,0);}
   if(w==PBT_APMPOWERSTATUSCHANGE)updatePower();return TRUE;
  case WM_HOTKEY:action((int)w-40);return 0;
  case showMsg:openSettings();return 0;

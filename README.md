@@ -6,9 +6,11 @@ Windows x64 原生桌面硬件监控。支持简体中文和英文，离线运�
 
 A lightweight native performance overlay for Windows x64. Keep hardware metrics and game frame times on a second display while you play. Choose the installer or extract the portable ZIP and run `RakoPerformanceMonitor.exe`. Right-click the tray icon and choose **语言 / Language → English**.
 
+In **General**, enable **Show local time** and choose a 12- or 24-hour clock with optional seconds. To move the overlay, turn off **Click-through** before enabling **Allow dragging**. **Always on top** restores the overlay when another pinned window covers it. Use borderless mode or a second display for games that take exclusive control of the screen.
+
 ## 安装版
 
-双击 `RakoPerformanceMonitor-Setup-1.1.0-x64.exe`，选择安装向导语言并按提示操作。当前用户安装路径为 `%LOCALAPPDATA%\Programs\RakoPerformanceMonitor`。创建开始菜单快捷方式，桌面快捷方式可选。安装不启用开机自启动。安装向导语言和程序显示语言分别设置。安装包没有商业数字签名。
+双击 `RakoPerformanceMonitor-Setup-1.2.0-x64.exe`，选择安装向导语言并按提示操作。当前用户安装路径为 `%LOCALAPPDATA%\Programs\RakoPerformanceMonitor`。创建开始菜单快捷方式，桌面快捷方式可选。安装不启用开机自启动。安装向导语言和程序显示语言分别设置。安装包没有商业数字签名。
 
 使用便携版的用户可先在「性能与配置」导出全部方案，从托盘退出便携版，再在安装版中导入。两个版本共用单实例限制，默认分别保存配置。若此前为便携版启用了登录启动，请先在便携版取消，再按需从安装版启用。
 
@@ -30,7 +32,9 @@ A lightweight native performance overlay for Windows x64. Keep hardware metrics 
 
 ## 操作
 
-- **移动浮窗**　右键托盘 → 临时移动浮窗。20 秒内拖动有文字或背景的区域，松手后保存新屏幕和相对坐标，自动恢复原穿透状态。长期拖动需关闭鼠标穿透、关闭锁定并启用允许拖动。整体透明度为 0 时请先通过设置恢复可见度。
+- **当前时间**　在「常规」勾选「显示当前时间」，选择 24 小时或 12 小时，可选显示秒。默认关闭，启用后默认显示时分。在「监控项目」选择「当前时间」可修改简称、颜色与顺序。旧版自定义顺序会保留，新项目追加在末尾。只想看时间时，在「监控项目」点击「全关」，再开启时间即可。时钟读取 Windows 本地时间，按整分或整秒更新，不跟随硬件采样频率。暂停监控也会暂停时钟。
+- **始终置顶**　窗口显示、切换、移动结束或层级变化时检查遮挡。浮窗被其他置顶窗口盖住时自动恢复，不会激活浮窗。持续抢占置顶的应用仍可能短暂遮挡。真正的独占全屏下，游戏可直接控制显示输出，普通桌面浮窗无法保证覆盖在同一屏上。建议使用无边框全屏或把浮窗放在另一块显示器上。参见[微软对独占全屏和叠加层的说明](https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/)。
+- **移动浮窗**　右键托盘 → 临时移动浮窗。20 秒内拖动有文字或背景的区域，松手后保存新屏幕和相对坐标，自动恢复原穿透状态。「常规」和「显示器与位置」里的「鼠标穿透」和「允许拖动」互斥，也可以都关闭。先取消穿透，才能开启拖动。开启拖动会解除位置锁定，之后可重新锁定。旧配置若两项同时开启，将保留穿透。整体透明度为 0 时请先通过设置恢复可见度。
 - **定位**　位置以 96 DPI 逻辑像素保存。锚点边距从对应边向内计算，居中轴使用带符号偏移。自定义坐标相对目标屏幕左上角，勾选避开任务栏后相对工作区。屏幕可在主屏左边或上方。拔掉屏幕后可临时回主屏、隐藏或转到另一副屏。重新识别到同一设备路径时还原。换接口、扩展坞或重装驱动可能改变路径，需要重新选屏。
 - **暂停和隐藏**　暂停会清除采样状态和历史，并显示 N/A。恢复后部分计数器需要第二次采样。默认隐藏会停止全部采集。两个明确的隐藏命令会记住是否继续监控。游戏策略导致的自动隐藏仍保留所选监控，以检测下一次启动。
 - **节能**　托盘 → 切换配置方案。极致轻量为 FPS、GPU、CPU，每秒一次。均衡为十项，每秒两次。电池预设为 CPU 和 RAM，每两秒一次，无 GPU 轮询和帧率会话。自定义从均衡参数起步。修改直接写入当前方案。保留预设请先在「性能与配置」输入新名称并另存。自动省电默认关闭，启用后拔电切到首个节能方案，接电恢复；手动切换可覆盖这一选择。
@@ -64,13 +68,17 @@ cmake --install build/cmake --config Release --prefix release
 
 ```powershell
 .\build.cmd tests
-.\build\tests.exe verify
-.\build\tests.exe languages
+.\build\tests.exe v2 isolated
+.\build\tests.exe clock isolated
+.\build\tests.exe verify isolated
+.\build\tests.exe languages isolated
 .\build\tests.exe bench 10
 .\build\tests.exe scenes 12 0 6
 .\build\tests.exe bench 120 6 6
 .\build.cmd smoke
-.\build\smoke.exe
+.\build\smoke.exe isolated
 ```
+
+v2 通过独立进程验证同层遮挡、恢复和焦点，并检查配置迁移、鼠标模式和时钟。clock 在 61 秒和 11 秒的窗口里分别测量时分和时分秒。带 isolated 参数的测试在独立的 Windows 桌面创建窗口，不切换当前桌面。
 
 bench 测 A–J 各组或指定的均衡模式，scenes 运行真实 D3D11 提交负载，smoke 用独立的发行副本检查重复启动、恢复和退出，输出至 build。双屏为 smoke 默认的首次定位检查条件。编译后运行 `package.ps1` 可重新制作并核对便携包与源码包。详见 [性能与测试](docs/性能与测试.md)、[功能与兼容性](docs/功能与兼容性.md)、[依赖和许可](docs/依赖和许可.md)。

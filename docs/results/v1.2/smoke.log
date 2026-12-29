@@ -1,0 +1,25 @@
+PASS visible without opening settings
+PASS read persisted configuration
+PASS automatic second monitor
+PASS duplicate exits
+PASS second launch opens settings
+PASS two languages, Simplified Chinese default
+PASS English immediately visible
+PASS clock opt-in
+PASS tray double click callback
+PASS toggle topmost and passthrough off
+PASS hide overlay
+PASS show overlay
+PASS exit and release instance
+PASS visible without opening settings
+PASS read persisted configuration
+PASS English retained on disk after restart
+PASS clock retained on disk after restart
+PASS English settings after restart
+PASS restored after restart
+PASS simulated resume message
+PASS exit and release instance
+PASS visible without opening settings
+PASS read persisted configuration
+PASS backup and recover damaged config on restart
+PASS exit and release instance

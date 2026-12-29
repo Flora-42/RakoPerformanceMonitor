@@ -57,9 +57,25 @@ struct Ui {
  HWND label(S s,int x,int y,int w=510,int h=25){return add(L"STATIC",s,x,y,w,h,SS_NOPREFIX);}
  void note(S s,int y,int h=48){auto a=label(s,0,y,510,h);SendMessageW(a,WM_SETFONT,(WPARAM)hintFont,0);}
  HWND button(S text,int x,int y,int w,function<void()> run){return add(L"BUTTON",text,x,y,w,31,WS_TABSTOP|BS_PUSHBUTTON,[run](HWND,int code){if(code==BN_CLICKED)run();});}
- void check(S text,S key,int x,int y,int def=0,int w=242,function<void()> fn={}){
+ HWND check(S text,S key,int x,int y,int def=0,int w=242,function<void()> fn={}){
   auto h=add(L"BUTTON",text,x,y,w,26,BS_AUTOCHECKBOX|WS_TABSTOP,[=](HWND h,int code){if(code!=BN_CLICKED)return;if(fn)fn();else {cfg().set(key,Button_GetCheck(h)==BST_CHECKED);apply();}});
   Button_SetCheck(h,def==2||(!key.empty()&&cfg().ip(key,def))?BST_CHECKED:BST_UNCHECKED);
+  return h;
+ }
+ void pointerOptions(int y){
+  auto& c=cfg();
+  auto pass=check(tr(L"鼠标穿透",L"Click-through"),L"",0,y,c.pass()?2:0,240,[]{action(2);});
+  auto drag=check(tr(L"允许拖动",L"Allow dragging"),L"",262,y,c.drag()?2:0,240,[]{
+   auto& c=cfg();if(c.pass())return;
+   c.set(L"drag",!c.drag());
+   if(c.drag())c.set(L"locked",0);
+   apply();rebuild();
+  });
+  EnableWindow(pass,!c.drag());EnableWindow(drag,!c.pass());
+ }
+ void clockChoice(int x,int y,int w){
+  S full=tr(L"24 小时",L"24-hour"),half=tr(L"12 小时",L"12-hour");
+  choice(L"clockFormat",{full+L"   ·   14:05",full+L"   ·   14:05:09",half+L"   ·   2:05 PM",half+L"   ·   2:05:09 PM"},x,y,w);
  }
  HWND input(S k,S def,int x,int y,int w,bool autoApply=true){
   auto a=add(L"EDIT",k.empty()?def:cfg().str(k,def),x,y,w,27,WS_TABSTOP|ES_AUTOHSCROLL,[=](HWND h,int code){
@@ -111,9 +127,17 @@ struct Ui {
   label(group(item)+L"   /   "+metricName(item),284,76,226);
   status=label(L"",284,108,221,87);statusText();
   label(tr(L"显示简称",L"Custom label"),284,207,212);input(key(item,L"alias"),L"",284,235,217);
+  if(item==WALLCLOCK){
+   label(tr(L"本地时间格式",L"Local time format"),284,279,220);
+   clockChoice(284,306,217);
+   auto hint=label(tr(L"只在整分或整秒更新，不受全局采样频率影响。",L"Updates once per minute or second, independently of the sample rate."),284,350,221,80);
+   SendMessageW(hint,WM_SETFONT,(WPARAM)hintFont,0);
+   button(tr(L"时间颜色",L"Time color"),284,434,217,[this]{page=7;rebuild();});
+  }else{
   label(tr(L"小数位数  0 – 4，留空自动",L"Decimals (0–4, blank for auto)"),284,279,220);input(key(item,L"digits"),L"",284,306,217);
   label(tr(L"单项采样间隔  (毫秒)",L"Sample interval (ms)"),284,352,215);input(key(item,L"rate"),L"",284,381,217);
   button(tr(L"阈值、颜色与曲线",L"Alerts, colors and graphs"),284,434,217,[this]{page=7;rebuild();});
+  }
   label(tr(L"取消勾选即停止采集。",L"Uncheck to stop sampling."),284,497,222);
  }
  void fill(){
@@ -134,18 +158,22 @@ struct Ui {
    language=combo({L"简体中文",L"English"},db.english,160,69,345,[](int i){changeLanguage(i==1);});
    check(tr(L"显示浮窗",L"Show overlay"),L"",0,110,visible?2:0,240,[]{action(0);});
    check(tr(L"暂停监控",L"Pause monitoring"),L"",262,110,paused?2:0,230,[]{action(1);});
-   check(tr(L"始终置顶",L"Always on top"),L"top",0,146,1);check(tr(L"鼠标穿透",L"Click-through"),L"pass",262,146,1);
-   check(tr(L"隐藏后继续采集",L"Keep monitoring while hidden"),L"keep",0,182);check(tr(L"登录时自动启动",L"Start at sign-in"),L"",262,182,startup()?2:0,230,[]{toggleStartup();});
+   pointerOptions(146);
+   check(tr(L"始终置顶",L"Always on top"),L"top",0,182,1);
+   check(tr(L"隐藏后继续采集",L"Keep monitoring while hidden"),L"keep",262,182);
    check(tr(L"隐藏任务栏按钮",L"Hide taskbar button"),L"tool",0,218,1);check(tr(L"从 Alt + Tab 隐藏",L"Hide from Alt + Tab"),L"alt",262,218,1);
    label(tr(L"显卡",L"GPU"),0,265,94);vector<S> namesA{tr(L"自动选择 · 优先 NVIDIA",L"Auto · Prefer NVIDIA")},ids{L""};int idx=0;
    for(auto& d:adapters()){ids.push_back(d.name);namesA.push_back(d.name);if(c.str(L"adapter")==d.name)idx=(int)ids.size()-1;}
    combo(namesA,idx,96,261,409,[ids](int i){cfg()[L"adapter"]=ids[i];for(int j=GPU;j<=SHARED;j++)if(j<=DEC||j>=VRUSED)engine.invalidate(j);apply();});
    vector<S> drives;idx=0;for(wchar_t ch='A';ch<='Z';ch++){S d=S(1,ch)+L":";if(GetDriveTypeW((d+L"\\").c_str())==DRIVE_FIXED){if(c.str(L"disk",L"C:")==d)idx=(int)drives.size();drives.push_back(d);}}
    label(tr(L"本地卷",L"Drive"),0,305,94);combo(drives,idx,96,301,150,[drives](int i){cfg()[L"disk"]=drives[i];for(int j=READS;j<=FREEGB;j++)engine.invalidate(j);apply();});
+   check(tr(L"登录时自动启动",L"Start at sign-in"),L"",262,301,startup()?2:0,230,[]{toggleStartup();});
    check(tr(L"仅监控 GPU 占用率时也优先使用 NVML",L"Prefer NVML even when only GPU usage is selected"),L"preferNV",0,341,0,500);
    check(tr(L"读取已有 LibreHardwareMonitor 的 CPU 传感器",L"Read CPU sensors from a running LibreHardwareMonitor instance"),L"bridge",0,375,0,500,[]{cfg().set(L"bridge",!cfg().ip(L"bridge"));for(int i=CTEMP;i<=CFAN;i++)engine.invalidate(i);apply();});
    note(tr(L"可选的本地 WMI 查询可能增加延迟。程序不会安装驱动或启动第三方软件。未公开的读数显示 N/A。",L"Local WMI queries can add latency. Rako never installs drivers or starts other apps. Unavailable readings show N/A."),411,64);
-   note(tr(L"浮窗始终不抢焦点。双击托盘图标或重新打开 EXE 可返回这里。",L"The overlay never takes focus. Double-click the tray icon or run the EXE again to open settings."),479);
+   check(tr(L"显示当前时间",L"Show local time"),key(WALLCLOCK),0,466);
+   clockChoice(262,466,242);
+   note(tr(L"双击托盘图标或重新打开 EXE 可返回设置。",L"Double-click the tray icon or run the EXE again to open settings."),510,34);
   }else if(page==1)metrics();
   else if(page==2){
    vector<S> t;for(auto& z:themes)t.push_back(z.name.get());t.push_back(tr(L"自定义",L"Custom"));
@@ -179,17 +207,24 @@ struct Ui {
    label(tr(L"定位方式",L"Position"),0,177);choice(L"anchor",{tr(L"左上",L"Top left"),tr(L"正上",L"Top center"),tr(L"右上",L"Top right"),tr(L"左侧中央",L"Middle left"),tr(L"屏幕中央",L"Center"),tr(L"右侧中央",L"Middle right"),tr(L"左下",L"Bottom left"),tr(L"正下",L"Bottom center"),tr(L"右下",L"Bottom right"),tr(L"自定义坐标",L"Custom coordinates")},124,172,380,2);
    field(tr(L"水平边距",L"X margin"),L"mx",L"20",0,225);field(tr(L"垂直边距",L"Y margin"),L"my",L"20",262,225);
    field(tr(L"自定义 X",L"Custom X"),L"x",L"20",0,270);field(tr(L"自定义 Y",L"Custom Y"),L"y",L"20",262,270);
-   check(tr(L"避开任务栏",L"Avoid taskbar"),L"work",0,320,1);check(tr(L"锁定位置",L"Lock position"),L"locked",262,320,1);check(tr(L"允许拖动",L"Allow dragging"),L"drag",0,362,1);
+   check(tr(L"避开任务栏",L"Avoid taskbar"),L"work",0,320,1);check(tr(L"锁定位置",L"Lock position"),L"locked",262,320,1);
+   pointerOptions(362);
    button(tr(L"临时解锁并移动",L"Unlock and move"),0,412,240,startMove);button(tr(L"重置到主屏右上",L"Reset to top right of primary"),262,412,240,[]{action(7);});
-   note(tr(L"坐标相对目标屏幕或工作区左上角。临时移动时拖动浮窗，松开即保存位置并恢复原穿透状态。",L"Coordinates start at the top left of the display or work area. Release the overlay to save its position and restore click-through."),474);
+   note(tr(L"穿透和拖动只能选一项。启用拖动会解锁位置。临时移动后自动恢复原设置。",L"Turn off click-through to enable dragging and unlock the position. A temporary move restores your previous settings on release."),474);
   }else if(page==5){
    vector<int> rates={10000,5000,2000,1000,500,333,250,200,100,67,50,33};vector<S> t;int idx=12;
    for(int i=0;i<12;i++){int r=rates[i];t.push_back(r>1000?tr(L"每 ",L"Every ")+num(r/1000)+tr(L" 秒",L" seconds"):num(int(round(1000./r)))+tr(L" 次 / 秒",L" Hz"));if(c.ip(L"ms",500,33,600000)==r)idx=i;}t.push_back(tr(L"自定义间隔",L"Custom interval"));
    label(tr(L"全局频率",L"Refresh rate"),0,81);combo(t,idx,122,76,383,[rates](int i){if(i<12){cfg().set(L"ms",rates[i]);apply();rebuild();}});
    field(tr(L"全局间隔 ms",L"Interval (ms)"),L"ms",L"500",0,133);
-   label(tr(L"单项覆盖",L"Per-metric override"),0,207);selectMetric(244);field(tr(L"间隔 ms",L"Interval (ms)"),key(item,L"rate"),L"",0,300);
+   label(tr(L"单项覆盖",L"Per-metric override"),0,207);selectMetric(244);
+   if(item==WALLCLOCK){
+    clockChoice(0,300,242);
+    note(tr(L"当前时间按所选格式每分钟或每秒更新，无需设置采样间隔。",L"Local time updates once per minute or second according to the format you choose."),368,70);
+   }else{
+   field(tr(L"间隔 ms",L"Interval (ms)"),key(item,L"rate"),L"",0,300);
    button(tr(L"清除所有单项覆盖",L"Clear all overrides"),262,298,242,[]{for(int i=0;i<N;i++)cfg().erase(key(i,L"rate"));apply();rebuild();});
    note(tr(L"留空或 0 跟随全局，范围 33 – 600000 ms。高频刷新会增加开销。热传感器、功率、电池和 GPU 等有独立频率上限。",L"Leave blank or enter 0 to use the global rate. Range 33–600000 ms. Faster updates use more resources. Some sensors have rate limits."),368,70);
+   }
    note(tr(L"帧事件独立采集。降低刷新率不会跳过帧样本。启用节能后最短间隔为 2 秒。",L"Frame capture runs independently of refresh rate. Battery Saver uses intervals of at least 2 seconds."),463);
   }
   else if(page==6){
@@ -206,6 +241,11 @@ struct Ui {
    note(tr(L"自动模式优先主屏无边框全屏程序。窗口游戏请填 EXE 或白名单。名单用英文分号分隔。只统计 DXGI / D3D9 应用提交，不能推算实际显示帧或插帧。",L"Auto-detection favors borderless fullscreen apps on the primary display. For windowed games, specify an EXE or use the allow list. Separate names with semicolons. FPS counts DXGI / D3D9 submissions only."),446,88);
   }else if(page==7){
    selectMetric(77);
+   if(item==WALLCLOCK){
+    color(tr(L"时间颜色",L"Time color"),key(item,L"color"),rgb(c.str(L"value"),themes[0].colors[2]),0,123);
+    button(tr(L"跟随主题",L"Use theme color"),262,121,240,[this]{cfg().erase(key(item,L"color"));apply();rebuild();});
+    note(tr(L"当前时间是文本，不使用阈值或历史曲线。",L"Local time is a text value. Thresholds and graphs do not apply."),177);
+   }else{
    check(tr(L"启用阈值变色",L"Use threshold colors"),key(item,L"warn"),0,123);check(tr(L"低于或等于阈值变色",L"Trigger at or below thresholds"),key(item,L"below"),262,123);
    field(tr(L"警告阈值",L"Warning level"),key(item,L"yellow"),L"80",0,169);field(tr(L"危险阈值",L"Critical level"),key(item,L"red"),L"95",262,169);
    color(tr(L"正常",L"Normal"),key(item,L"color"),rgb(c.str(L"value"),themes[0].colors[2]),0,215);
@@ -215,6 +255,7 @@ struct Ui {
    field(tr(L"高度",L"Height"),key(item,L"height"),L"24",0,368);field(tr(L"历史秒数",L"History (s)"),key(item,L"seconds"),L"60",262,368);
    field(tr(L"最多点数",L"Max points"),key(item,L"points"),L"120",0,412);
    note(tr(L"适用于数值项，最多 4096 点。曲线增加绘制和内存开销。低于阈值模式请将危险值设得比警告值小。",L"Graphs store up to 4096 points per reading and use extra memory and CPU. For low-value alerts, set the critical level below the warning level."),468,65);
+   }
   }else if(page==8){
    for(int i=0;i<8;i++){
     label(actions[i].get(),0,80+43*i,177);
@@ -238,7 +279,7 @@ struct Ui {
    button(tr(L"恢复出厂设置",L"Restore defaults"),344,370,161,[]{if(MessageBoxW(settings,tr(L"恢复四个预设并替换全部方案？",L"Replace all profiles with the four built-in presets?"),tr(L"确认",L"Confirm"),MB_YESNO)==IDYES){db.reset();useProfile(1);}});
    note(tr(L"配置在本地自动保存。导入将替换所有方案，建议先导出备份。\r\n",L"Settings are saved locally. Importing replaces all profiles. Export a backup first.\r\n")+home.wstring(),438,93);
   }else{
-   label(L"Rako’s Performance Monitor    /    1.1.0    x64",0,84);
+   label(L"Rako’s Performance Monitor    /    1.2.0    x64",0,84);
    note(tr(L"离线运行   ·   Win32   ·   GDI+   ·   DirectX ETW   ·   NVIDIA NVML",L"Offline   ·   Win32   ·   GDI+   ·   DirectX ETW   ·   NVIDIA NVML"),128);
    note(tr(L"只读监控，不注入游戏。无游戏或硬件未公开相应传感器时显示 N/A。可在「监控项目」中选择对应行查看原因。",L"Read-only monitoring without game injection. N/A means no game or no sensor data. Select a row in Metrics for details."),194,74);
    note(tr(L"FPS 为最近一秒的应用提交速率。平均 FPS 为帧间隔总数除以总秒数。Low 为最慢一组帧间隔的平均值取倒数。详细口径与使用限制见随附说明。",L"FPS measures submissions over the last second. Average FPS divides the number of frame intervals by elapsed seconds. Lows use the reciprocal of the mean of the slowest intervals. See the guide for details."),289,90);
@@ -258,11 +299,11 @@ struct Ui {
   switch(u){
    case WM_CREATE:init(h);return 0;
    case WM_ERASEBKGND:{HDC dc=(HDC)w;RECT r;GetClientRect(h,&r);FillRect(dc,&r,light);r.right=px(160);FillRect(dc,&r,dark);
-    draw(dc,{px(8),px(12),px(157),px(52)},L"RAKO",RGB(143,238,190),logo,dark);draw(dc,{px(9),px(46),px(159),px(68)},L"MONITOR   /   1.1",RGB(164,185,194),hintFont,dark);return 1;}
+    draw(dc,{px(8),px(12),px(157),px(52)},L"RAKO",RGB(143,238,190),logo,dark);draw(dc,{px(9),px(46),px(159),px(68)},L"MONITOR   /   1.2",RGB(164,185,194),hintFont,dark);return 1;}
    case WM_DRAWITEM:{auto p=(DRAWITEMSTRUCT*)l;if(p->itemID>=size(pages))break;bool sel=p->itemState&ODS_SELECTED;
     HBRUSH b=sel?CreateSolidBrush(RGB(37,66,68)):dark;draw(p->hDC,p->rcItem,pages[p->itemID].get(),sel?RGB(162,247,210):RGB(209,220,229),font,b);if(sel)DeleteObject(b);return 1;}
    case WM_CTLCOLORLISTBOX:if((HWND)l==nav)return (LRESULT)dark;break;
-   case WM_CTLCOLORSTATIC:SetBkMode((HDC)w,TRANSPARENT);SetTextColor((HDC)w,RGB(34,50,63));return (LRESULT)light;
+   case WM_CTLCOLORSTATIC:SetBkMode((HDC)w,TRANSPARENT);SetTextColor((HDC)w,IsWindowEnabled((HWND)l)?RGB(34,50,63):GetSysColor(COLOR_GRAYTEXT));return (LRESULT)light;
    case WM_COMMAND:if(!filling){
     if(LOWORD(w)==10&&HIWORD(w)==LBN_SELCHANGE){page=ListBox_GetCurSel(nav);rebuild();}
     else if(callbacks.count(LOWORD(w))){auto fn=callbacks[LOWORD(w)];fn((HWND)l,HIWORD(w));}

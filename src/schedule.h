@@ -1,5 +1,17 @@
 #pragma once
+// Sample local civil time only at a displayed boundary, using the existing scheduler.
+S clockText(const SYSTEMTIME& st,int format){
+ int hour=st.wHour;
+ S text=format>=2?fmt(L"%d:%02d",(hour+11)%12+1,st.wMinute):fmt(L"%02d:%02d",hour,st.wMinute);
+ if(format&1)text+=fmt(L":%02d",st.wSecond);
+ if(format>=2)text+=hour>=12?L" PM":L" AM";
+ return text;
+}
+int nextClockDelay(const SYSTEMTIME& st,bool seconds){
+ return (seconds?1000:60000-st.wSecond*1000)-st.wMilliseconds;
+}
 struct Engine {
+ int clockFormat=-1;
  Items m;Cpu cpu;Gpu gpu;Disk disk;Network network;Target game;bool active=false;
  bool has(int first,int last=-1)const{for(int i=first;i<=max(last,first);i++)if(m[i].on)return true;return false;}
  void configure(bool run){
@@ -7,6 +19,12 @@ struct Engine {
   for(int i=0;i<N;i++){
    auto& a=m[i];if(!run||!c.ip(key(i))){a=Item{};continue;}
    active=a.on=true;
+   if(i==WALLCLOCK){
+    int format=c.ip(L"clockFormat",0,0,3);
+    if(format!=clockFormat){a.due=0;clockFormat=format;}
+    a.interval=(format&1)?1000:60000;
+    continue;
+   }
    int period=c.ip(key(i,L"rate"),0,0,600000);if(!period)period=c.ip(L"ms",500,33,600000);
    if(i>=CTEMP&&i<=CFAN)period=max(period,1500);
    if(i==DTEMP)period=max(period,5000);
@@ -32,8 +50,17 @@ struct Engine {
   if(!active)return false;COUNT(ticks);
   bool change=game.detect(t);
   if(change)for(int i=0;i<CPU;i++)invalidate(i);
+  auto& clock=m[WALLCLOCK];
+  if(clock.on&&clock.due<=t){
+   SYSTEMTIME local{};GetLocalTime(&local);COUNT(clockReads);
+   // GetTickCount64 can step just before the civil-time boundary. Allow one
+   // system tick so we don't wake twice, then realign from local time every time.
+   clock.due=now()+nextClockDelay(local,clockFormat&1)+16;
+   auto text=clockText(local,clockFormat);
+   if(clock.v.text!=text){clock.v.label(move(text));change=true;}
+  }
   Mask d{};bool any=false;
-  for(int i=0;i<N;i++)if(m[i].on&&m[i].due<=t+3){
+  for(int i=0;i<N;i++)if(i!=WALLCLOCK&&m[i].on&&m[i].due<=t+3){
    any=d[i]=true;m[i].v.no(TextPair{L"等待采样，或系统未提供数据",L"Waiting for data or no reading available."});
    if(i<CPU){auto& v=m[i].v;
     if(!game.pid)v.no(TextPair{L"等待游戏，窗口模式可手动指定 EXE",L"Waiting for a game. For windowed games, specify the EXE."});

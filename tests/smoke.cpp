@@ -1,12 +1,19 @@
 #include "../src/core.h"
-int wmain(){
+int wmain(int argc,wchar_t** argv){
  if(FindWindowW(L"RakoMonitorHost",L"Rako"))return 2;
+ S desktopName;
+ if(argc>1&&S(argv[1])==L"isolated"){
+  desktopName=L"RakoSmoke-"+num(GetCurrentProcessId());
+  auto desktop=CreateDesktopW(desktopName.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
+  if(!desktop||!SetThreadDesktop(desktop))return 4;
+ }
  auto dir=fs::absolute(L"build/smoke-"+num(now()));fs::create_directories(dir);
  auto app=dir/L"RakoPerformanceMonitor.exe";fs::copy_file(L"release/RakoPerformanceMonitor.exe",app);
  ofstream log("build/smoke.log");int fail=0;
  auto test=[&](bool result,const char* name){if(!result)fail++;log<<(result?"PASS ":"FAIL ")<<name<<endl;};
  auto launch=[&](S args=L""){
   PROCESS_INFORMATION pi{};STARTUPINFOW si{sizeof(si)};S cmd=L"\""+app.wstring()+L"\" "+args;
+  if(!desktopName.empty())si.lpDesktop=desktopName.data();
   if(!CreateProcessW(app.c_str(),cmd.data(),0,0,FALSE,0,0,0,&si,&pi))return pi;
   CloseHandle(pi.hThread);return pi;
  };
@@ -40,6 +47,9 @@ int wmain(){
      SendMessageW(dlg,WM_COMMAND,MAKEWPARAM(GetDlgCtrlID(lang),CBN_SELCHANGE),(LPARAM)lang);
      Sleep(200);
      test(waitChild(dlg,L"Static",L"General")!=nullptr,"English immediately visible");
+     auto clockButton=waitChild(dlg,L"Button",L"Show local time");
+     test(clockButton&&Button_GetCheck(clockButton)==BST_UNCHECKED,"clock opt-in");
+     if(clockButton)SendMessageW(clockButton,BM_CLICK,0,0);
     }
     SendMessageW(dlg,WM_CLOSE,0,0);
    }
@@ -50,6 +60,7 @@ int wmain(){
    SendMessageW(h,WM_HOTKEY,40,0);test(!IsWindowVisible(ov),"hide overlay");SendMessageW(h,WM_HOTKEY,40,0);test(IsWindowVisible(ov),"show overlay");
   }else if(i==1){
    test(db.english,"English retained on disk after restart");
+   test(db.list[db.active].cfg.ip(key(WALLCLOCK)),"clock retained on disk after restart");
    PostMessageW(h,WM_APP+30,1,WM_LBUTTONDBLCLK);
    HWND dlg=find(pi.dwProcessId,L"RakoSettings");
    Sleep(150);

@@ -1,0 +1,49 @@
+PASS preset defaults 极致轻量
+PASS preset defaults 均衡
+PASS preset defaults 电池节能
+PASS preset defaults 自定义
+PASS migrate conflicting and implicit legacy modes
+PASS preserve custom metric order from v1.1
+PASS midnight
+PASS noon
+PASS 24 and 12-hour clocks
+PASS minute and second alignment
+PASS minute rollover
+PASS clock-only, default minute format
+PASS no early read even at fast global rate
+PASS no hardware or game work
+PASS system time change refreshes immediately
+PASS independent non-activating window created
+initial t=18875968 panel=2304,20 080800a8 rival=0,0 08000080 visible=0 above=0 covered=0 probes=1 raises=0 pending=0
+shown t=18875984 panel=2304,20 080800a8 rival=2304,20 08000088 visible=1 above=1 covered=1 probes=1 raises=0 pending=0
+PASS reproduce occlusion with topmost flag intact
+wait t=18876437 panel=2304,20 080800a8 rival=2304,20 08000088 visible=1 above=0 covered=0 probes=2 raises=1 pending=0
+PASS recover after topmost window appears
+PASS visible rival moved to front again
+reordered t=18876437 panel=2304,20 080800a8 rival=2304,20 08000088 visible=1 above=1 covered=1 probes=2 raises=1 pending=0
+wait t=18877687 panel=2304,20 080800a8 rival=2304,20 08000088 visible=1 above=0 covered=0 probes=3 raises=2 pending=0
+PASS recover from reordering without showing or activating
+PASS overlay did not take focus
+PASS restacking does not force clock sampling
+PASS leave nonintersecting window alone
+PASS recover after topmost flag removed externally
+PASS disable cancels pending recovery
+PASS enable restores topmost
+PASS hidden stops monitoring and topmost checks
+PASS show resumes checks
+PASS click-through on, drag disabled by default
+PASS General can turn off the last metric
+PASS General re-enables clock
+PASS both off allowed
+PASS drag unlocks position and disables click-through
+PASS shortcut cannot override drag mode
+PASS display setup synchronized
+PASS restored click-through
+PASS temporary move overrides hit testing only
+PASS temporary move restores previous mode
+PASS seconds format follows real timer
+PASS English clock preview
+PASS pause stops clock
+PASS last metric disabled releases timers and hooks
+PASS shutdown cleanup
+failures 0

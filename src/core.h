@@ -62,7 +62,7 @@ enum Id {FPS,AVG,HI,LO,L1,L01,FT,FTAVG,JITTER,GAME,PID,
  RAMUSED,RAMTOTAL,RAMFREE,RAMP,RAM,COMMIT,
  VRUSED,VRTOTAL,VRFREE,VRP,VRAM,SHARED,
  READS,WRITES,ACTIVE,DTEMP,FREEGB,
- UP,DOWN,NET,BAT,RATE,STATUS,AC,LEFTMIN,SELFCPU,SELFMEM,UPTIME,N};
+ UP,DOWN,NET,BAT,RATE,STATUS,AC,LEFTMIN,SELFCPU,SELFMEM,UPTIME,WALLCLOCK,N};
 // Select translations when drawing so a language change never resets a sampler.
 bool englishUI();
 const wchar_t* tr(const wchar_t* zh,const wchar_t* en){return englishUI()?en:zh;}
@@ -78,22 +78,30 @@ constexpr TextPair metricNames[]={
  {L"已用 RAM",L"RAM used"},{L"总 RAM",L"Total RAM"},{L"可用 RAM",L"Free RAM"},{L"RAM 占用率",L"RAM usage"},{L"RAM",L"RAM"},{L"已提交",L"Committed"},
  {L"已用 VRAM",L"VRAM used"},{L"总 VRAM",L"Total VRAM"},{L"可用 VRAM",L"Free VRAM"},{L"显存占用率",L"VRAM usage"},{L"VRAM",L"VRAM"},{L"共享显存",L"Shared GPU memory"},
  {L"磁盘读取",L"Disk read"},{L"磁盘写入",L"Disk write"},{L"磁盘活动",L"Disk activity"},{L"磁盘温度",L"Disk temp"},{L"磁盘剩余",L"Disk free"},
- {L"上传",L"Upload"},{L"下载",L"Download"},{L"网络适配器",L"Adapter"},{L"电池",L"Battery"},{L"充放电",L"Battery power"},{L"供电状态",L"Power source"},{L"外接电源",L"AC power"},{L"剩余续航",L"Time left"},{L"自身 CPU",L"App CPU"},{L"自身内存",L"App memory"},{L"运行时间",L"Uptime"}};
+ {L"上传",L"Upload"},{L"下载",L"Download"},{L"网络适配器",L"Adapter"},{L"电池",L"Battery"},{L"充放电",L"Battery power"},{L"供电状态",L"Power source"},{L"外接电源",L"AC power"},{L"剩余续航",L"Time left"},{L"自身 CPU",L"App CPU"},{L"自身内存",L"App memory"},{L"运行时间",L"Uptime"},{L"当前时间",L"Local time"}};
 static_assert(size(metricNames)==N);
 const wchar_t* metricName(int id){return metricNames[id].get();}
-S group(int i){return i<CPU?tr(L"游戏",L"Game"):i<GPU?L"CPU":i<RAMUSED?L"GPU":i<VRUSED?L"RAM":i<READS?L"VRAM":i<UP?tr(L"磁盘",L"Disk"):i<BAT?tr(L"网络",L"Network"):i<SELFCPU?tr(L"电池",L"Battery"):tr(L"程序",L"App");}
+S group(int i){return i<CPU?tr(L"游戏",L"Game"):i<GPU?L"CPU":i<RAMUSED?L"GPU":i<VRUSED?L"RAM":i<READS?L"VRAM":i<UP?tr(L"磁盘",L"Disk"):i<BAT?tr(L"网络",L"Network"):i<SELFCPU?tr(L"电池",L"Battery"):i<WALLCLOCK?tr(L"程序",L"App"):tr(L"时钟",L"Clock");}
 using Dict=map<S,S,less<>>;
 struct Config:Dict {
  S str(const S& k,S def=L"")const{auto p=find(k);return p==end()?def:p->second;}
  int ip(const S& k,int d=0,int l=0,int h=1)const{auto p=find(k);return p==end()?d:clamp(_wtoi(p->second.c_str()),l,h);}
  double real(const S& k,double d=0)const{auto p=find(k);if(p==end())return d;double v=_wtof(p->second.c_str());return isfinite(v)?clamp(v,-1e8,1e8):d;}
  void set(const S& k,int a){(*this)[k]=num(a);}
+ bool pass()const{return ip(L"pass",1);}
+ bool drag()const{return !pass()&&ip(L"drag");}
+ void normalizePointer(){
+  // Legacy profiles implicitly allowed dragging when unlocked and interactive.
+  if(!contains(L"drag"))set(L"drag",!pass()&&!ip(L"locked",1));
+  else if(pass()&&ip(L"drag"))set(L"drag",0);
+ }
 };
 S key(int i,S s=L"on"){return s+num(i);}
-vector<int> defaultOrder(){vector<int> v={FPS,L1,GPU,GTEMP,POWER,CPU,CTEMP,RAM,VRAM,FT};for(int i=0;i<N;i++)if(find(v.begin(),v.end(),i)==v.end())v.push_back(i);return v;}
-vector<int> orderOf(const Config& c){wistringstream is(c.str(L"order"));vector<int> v;int x;while(is>>x&&x>=0&&x<N&&find(v.begin(),v.end(),x)==v.end())v.push_back(x);return v.size()==N?v:defaultOrder();}
+vector<int> defaultOrder(){vector<int> v={FPS,L1,GPU,GTEMP,POWER,CPU,CTEMP,RAM,VRAM,FT,WALLCLOCK};for(int i=0;i<N;i++)if(find(v.begin(),v.end(),i)==v.end())v.push_back(i);return v;}
+vector<int> orderOf(const Config& c){wistringstream is(c.str(L"order"));vector<int> v;int x;while(is>>x&&x>=0&&x<N&&find(v.begin(),v.end(),x)==v.end())v.push_back(x);if(v.size()==WALLCLOCK&&find(v.begin(),v.end(),WALLCLOCK)==v.end())v.push_back(WALLCLOCK);
+ return v.size()==N?v:defaultOrder();}
 Config preset(int n){
- Config c;c.set(L"ms",n==0?1000:n==2?2000:500);
+ Config c;c.set(L"drag",0);c.set(L"ms",n==0?1000:n==2?2000:500);
  auto o=defaultOrder();for(int i=0;i<(n==0?3:n==2?2:10);i++)c[key(n==0?int(array{FPS,GPU,CPU}[i]):n==2?int(array{CPU,RAM}[i]):o[i])]=L"1";
  c.set(L"eco",n==2);return c;
 }
@@ -125,7 +133,7 @@ struct Store{
   while(getline(is,h)){if(h.empty()||h.size()>8192||h.find_first_of("\r\0",0,2)!=string::npos)return false;
    if(h[0]=='['){if(v.size()>=32||h.size()==1)return false;v.push_back({wide(h.substr(1)),{}});}
    else {auto j=h.find('=');if(v.empty()||!j||j==string::npos||j>60)return false;v.back().cfg[wide(h.substr(0,j))]=wide(h.substr(j+1));}}
-  if(a<0||a>=(int)v.size())return false;list=move(v);active=a;battery=bat;english=useEnglish;return true;
+  if(a<0||a>=(int)v.size())return false;for(auto& profile:v)profile.cfg.normalizePointer();list=move(v);active=a;battery=bat;english=useEnglish;return true;
  }
  bool load(fs::path p){if(read(p))return true;error_code ec;if(fs::exists(p,ec)){fs::path q=p;q+=L".bad-"+num(now());fs::copy_file(p,q,ec);if(ec)return false;}reset();return save(p);}
 } db;
@@ -162,7 +170,7 @@ struct Item{
  }
 };
 #ifdef RAKO_TEST
-struct Counts{int nv=0,cpuSensor=0,targets=0,ticks=0,warn=0,draw=0,etw=0;} counts;
+struct Counts{int nv=0,cpuSensor=0,targets=0,ticks=0,warn=0,draw=0,etw=0,clockReads=0,probes=0,raises=0;} counts;
 #define COUNT(k) (++counts.k)
 #else
 #define COUNT(k) ((void)0)
@@ -173,6 +181,7 @@ HINSTANCE inst;
 fs::path home,exe;
 bool paused=false,visible=true,keep=false,editing=false;
 constexpr UINT dirtyMsg=WM_APP+11,refreshMsg=WM_APP+12,gameMsg=WM_APP+13;
+void syncTopmost();
 void apply(bool save=true);
 void rebuild();
 void openSettings();

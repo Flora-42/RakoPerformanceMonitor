@@ -81,7 +81,7 @@ struct Canvas {
   auto col=[&](int j){return rgb(c.str(colorKeys[j]),themes[0].colors[j]);};
   U val=col(2),lab=col(1),unit=col(3),divider=col(4),bg=col(0),border=col(5);
   bool grouped=c.ip(L"group"),heads=c.ip(L"heads"),graph=false;
-  auto order=orderOf(c);if(grouped||heads)stable_sort(order.begin(),order.end(),[](int i,int j){static int starts[]={0,CPU,GPU,RAMUSED,VRUSED,READS,UP,BAT,SELFCPU};return upper_bound(begin(starts),end(starts),i)<upper_bound(begin(starts),end(starts),j);});
+  auto order=orderOf(c);if(grouped||heads)stable_sort(order.begin(),order.end(),[](int i,int j){static int starts[]={0,CPU,GPU,RAMUSED,VRUSED,READS,UP,BAT,SELFCPU,WALLCLOCK};return upper_bound(begin(starts),end(starts),i)<upper_bound(begin(starts),end(starts),j);});
   vector<Line> lines;S last;
   for(int i:order){
    if(!c.ip(key(i))||(hide==1&&i<CPU&&!engine.game.pid))continue;
@@ -141,7 +141,7 @@ struct Canvas {
     auto& l=lines[j];int row=j/cols,y=tops[row],x=j%cols*width+pad,end=(j%cols+1)*width-pad;if(y>=h)break;
     if(l.id<0){draw(l.name,main,val,x,y,end-x,StringAlignmentNear);continue;}
     if(seps&&row){Pen pen(color(divider,alpha/2));g.DrawLine(&pen,x,y-gap/2,end,y-gap/2);}
-    int uw=l.unit.empty()?0:measure(l.unit,main)+px(4);Font* f=isfinite(l.x)&&c.ip(L"mono",1)?&digits:main;
+    int uw=l.unit.empty()?0:measure(l.unit,main)+px(4);Font* f=(l.id==WALLCLOCK||isfinite(l.x))&&c.ip(L"mono",1)?&digits:main;
     int vw=measure(l.text,f)+px(3),nw=l.name.empty()?0:measure(l.name,main);
     int align=c.ip(L"align",2,0,2),start=x+min(nw,(end-x)/2)+(nw?gutter:0);
     start=min(start,end-uw);int right=end-uw;
@@ -168,5 +168,5 @@ struct Canvas {
   prev=move(lines);force=false;
  }
 } canvas;
-void render(){canvas.paint();}
+void render(){canvas.paint();syncTopmost();}
 void positionOverlay(){canvas.force=true;render();}

@@ -36,8 +36,10 @@ int present(int seconds=0,int mode=0){
  }
  view->Release();tex->Release();sc->Release();ctx->Release();dev->Release();DestroyWindow(h);return count;
 }
+S desktopName;
 PROCESS_INFORMATION spawn(fs::path p,S arg){
  PROCESS_INFORMATION pi{};STARTUPINFOW si{sizeof(si)};S cmd=L"\""+p.wstring()+L"\" "+arg;
+ if(!desktopName.empty())si.lpDesktop=desktopName.data();
  CreateProcessW(p.c_str(),cmd.data(),0,0,FALSE,CREATE_NO_WINDOW,0,0,&si,&pi);if(pi.hThread)CloseHandle(pi.hThread);return pi;
 }
 DWORD handles(HANDLE h){DWORD n=0;GetProcessHandleCount(h,&n);return n;}
@@ -64,7 +66,7 @@ void verifyLanguages(){
  test(engine.m[CTEMP].v.explanation().starts_with(L"No reliable"),L"cached sensor availability text translated");
  bool all=true;
  for(int i=0;i<N;i++)for(auto ch:S(metricName(i)))if(ch>=0x4e00&&ch<=0x9fff)all=false;
- test(all,L"all 64 English metric names");
+ test(all,L"all 65 English metric names");
  bool labels=false,custom=false;for(auto& l:canvas.prev){if(l.name==L"GPU temp")labels=true;if(l.name==L"My CPU")custom=true;}
  test(labels&&custom,L"overlay refreshed immediately");
  cfg().erase(key(CPU,L"alias"));cfg().erase(key(CPU,L"graph"));apply(false);
@@ -152,18 +154,26 @@ void verify(){
  shutdown();test(!engine.active&&!engine.gpu.lib&&!canvas.dc&&!engine.game.hook&&!engine.game.frames.session,L"shutdown");
  logLine(L"failures "+num(failures));
 }
+#include "overlay-tests.h"
 bool scenes=false;
 int bench(int secs,int first,int last);
 int wmain(int argc,wchar_t** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  S cmd=argc>1?argv[1]:L"verify";if(cmd==L"present")return present();
+ if(cmd==L"rival")return rivalWindow();
+ if(argc>2&&S(argv[2])==L"isolated"){
+  // Never switch the user's input desktop or interact with their applications.
+  desktopName=L"RakoTest-"+num(GetCurrentProcessId());
+  auto desktop=CreateDesktopW(desktopName.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
+  if(!desktop||!SetThreadDesktop(desktop))return 4;
+ }
  if(cmd==L"scene"&&argc>=4)return present(_wtoi(argv[2]),_wtoi(argv[3]));
  scenes=cmd==L"scenes";
  if(scenes||cmd==L"bench")return bench(argc>2?_wtoi(argv[2]):10,argc>3?_wtoi(argv[3]):0,argc>4?_wtoi(argv[4]):9);
  CoInitializeEx(0,COINIT_APARTMENTTHREADED);Gdiplus::GdiplusStartupInput in;ULONG_PTR token;Gdiplus::GdiplusStartup(&token,&in,0);
- bool languages=cmd==L"languages";
- logFile.open(languages?"build/language.log":"build/check.log");home=fs::absolute(languages?L"build/language.rako":L"build/check.rako");windowsInit();
- if(languages)verifyLanguages();else verify();
+ bool languages=cmd==L"languages",v2=cmd==L"v2",clockOnly=cmd==L"clock";
+ logFile.open(clockOnly?"build/clock.log":v2?"build/v2.log":languages?"build/language.log":"build/check.log");home=fs::absolute(v2?L"build/v2.rako":languages?L"build/language.rako":L"build/check.rako");windowsInit();
+ if(clockOnly)measureClock();else if(v2)verifyOverlay();else if(languages)verifyLanguages();else verify();
  Gdiplus::GdiplusShutdown(token);CoUninitialize();return failures?1:0;
 }
 #include "bench.h"
